@@ -1,0 +1,51 @@
+---
+- name: Configurar Docker y Desplegar Encriptador
+  hosts: all
+  become: true
+  tasks:
+    - name: 1. Instalar Docker
+      dnf:
+        name: docker
+        state: latest
+
+    - name: 2. Iniciar Servicio Docker
+      service:
+        name: docker
+        state: started
+        enabled: true
+
+    - name: 3. Crear carpeta del proyecto en el servidor
+      file:
+        path: /home/ec2-user/proyecto
+        state: directory
+        owner: ec2-user
+        group: ec2-user
+        mode: '0755'
+
+    - name: 4. Copiar solo el Dockerfile
+      copy:
+        src: ./Dockerfile
+        dest: /home/ec2-user/proyecto/Dockerfile
+        owner: ec2-user
+        mode: '0644'
+
+    - name: 5. Copiar solo la carpeta de la web
+      copy:
+        src: ./encriptadorTexto/ 
+        dest: /home/ec2-user/proyecto/encriptadorTexto/
+        owner: ec2-user
+        mode: '0755'
+
+    - name: 6. Construir imagen de Docker
+      shell: |
+        cd /home/ec2-user/proyecto
+        docker build -t encriptador-app .
+      
+    - name: 7. Forzar reinicio del contenedor con cambios
+      shell: |
+        docker stop encriptador-web || true
+        docker rm -f encriptador-web || true
+        docker rmi encriptador-app || true 
+        cd /home/ec2-user/proyecto
+        docker build -t encriptador-app .
+        docker run -d -p 80:80 --name encriptador-web encriptador-app
